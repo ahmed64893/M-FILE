@@ -692,3 +692,544 @@ with open(html_path, "w", encoding="utf-8") as f:
 
 HTML(filename=html_path).write_pdf(pdf_path)
 print("Generated:", os.path.exists(pdf_path), os.path.getsize(pdf_path))
+
+import os
+from weasyprint import HTML
+
+parts = []
+parts.append("""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  @page {
+    size: A4;
+    margin: 15mm 12mm;
+    background-color: #f4f6f9;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #f4f6f9;
+    color: #1e293b;
+    font-family: "DejaVu Sans", Arial, sans-serif;
+    font-size: 9.8pt;
+    line-height: 1.5;
+  }
+  .header-banner {
+    background-color: #0f172a;
+    color: #ffffff;
+    padding: 22px 18px;
+    margin: -15mm -12mm 18px -12mm;
+    border-bottom: 4px solid #0284c7;
+  }
+  .header-banner h1 {
+    margin: 0 0 6px 0;
+    font-size: 18pt;
+  }
+  .header-banner p {
+    margin: 0;
+    font-size: 9.4pt;
+    color: #cbd5e1;
+  }
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+  .meta-table td {
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    font-size: 9.2pt;
+  }
+  .meta-label {
+    font-weight: bold;
+    background-color: #e2e8f0;
+    color: #0f172a;
+    width: 24%;
+  }
+  h2 {
+    color: #0f172a;
+    font-size: 13pt;
+    margin: 18px 0 8px 0;
+    border-left: 4px solid #0284c7;
+    padding-left: 8px;
+    page-break-after: avoid;
+  }
+  h3 {
+    color: #0369a1;
+    font-size: 10.4pt;
+    font-style: italic;
+    margin: 12px 0 4px 0;
+    page-break-after: avoid;
+  }
+  .callout {
+    background-color: #e0f2fe;
+    border: 1px solid #7dd3fc;
+    padding: 8px 11px;
+    border-radius: 4px;
+    margin: 6px 0 10px 0;
+    font-size: 9.2pt;
+    page-break-inside: avoid;
+  }
+  pre {
+    background-color: #0f172a;
+    color: #f8fafc;
+    padding: 10px 12px;
+    border-radius: 5px;
+    font-family: "DejaVu Sans Mono", monospace;
+    font-size: 8.0pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 6px 0 12px 0;
+    page-break-inside: avoid;
+  }
+  .crit-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 14px 0;
+    background-color: #ffffff;
+  }
+  .crit-table th, .crit-table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    font-size: 8.8pt;
+    text-align: left;
+  }
+  .crit-table th {
+    background-color: #0f172a;
+    color: #ffffff;
+  }
+</style>
+</head>
+<body>
+  <div class="header-banner">
+    <h1>TP 9 : Mini-projet — Gestion de Boutique</h1>
+    <p>Programmation orientée objet : Python • MLIAEdu (Cours 11 / Lab 60) • Corrigé complet</p>
+  </div>
+
+  <table class="meta-table">
+    <tr>
+      <td class="meta-label">Plateforme</td>
+      <td>MLIAEdu — Cours 11 / Lab 60</td>
+      <td class="meta-label">Progression</td>
+      <td>1 / 1 étape (100 %)</td>
+    </tr>
+    <tr>
+      <td class="meta-label">Thème</td>
+      <td colspan="3">POO, entités Produit &amp; Client, DAO SQLite (boutique.db) &amp; MySQL (boutique), menu CLI main.py</td>
+    </tr>
+  </table>
+
+  <h2>Objectif du mini-projet</h2>
+  <div class="callout">
+    Réaliser un mini-projet en Python exploitant la POO et l'accès aux bases de données pour gérer des entités métiers (<strong>Produit</strong> et <strong>Client</strong>) en comparant <strong>SQLite</strong> (base embarquée) et <strong>MySQL</strong> (base distante) avec une interface DAO identique.
+  </div>
+
+  <h2>Étape 1 — Définition des classes (models.py)</h2>
+  <pre>from dataclasses import dataclass
+
+
+@dataclass
+class Produit:
+    id: int | None
+    nom: str
+    prix: float
+
+    def __str__(self) -&gt; str:
+        return f"[{self.id}] {self.nom} — {self.prix:.2f} €"
+
+
+@dataclass
+class Client:
+    id: int | None
+    nom: str
+    email: str
+
+    def __str__(self) -&gt; str:
+        return f"[{self.id}] {self.nom} &lt;{self.email}&gt;"</pre>
+
+  <h2>Schéma SQL (schema.sql)</h2>
+  <pre>-- SQLite (boutique.db)
+CREATE TABLE IF NOT EXISTS produits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL,
+    prix REAL NOT NULL CHECK (prix &gt;= 0)
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE
+);
+
+-- MySQL (base: boutique)
+CREATE DATABASE IF NOT EXISTS boutique CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE boutique;
+
+CREATE TABLE IF NOT EXISTS produits (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(120) NOT NULL,
+    prix DECIMAL(10, 2) NOT NULL CHECK (prix &gt;= 0)
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(120) NOT NULL,
+    email VARCHAR(180) NOT NULL UNIQUE
+);</pre>
+
+  <h2>Étape 2 — Connexion SQLite (sqlite_dao.py)</h2>
+  <pre>import sqlite3
+from models import Client, Produit
+
+
+class BoutiqueSQLiteDAO:
+    def __init__(self, db_path: str = "boutique.db"):
+        self.db_path = db_path
+        self._init_db()
+
+    def _connect(self) -&gt; sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_db(self) -&gt; None:
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS produits (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        nom TEXT NOT NULL,
+                        prix REAL NOT NULL CHECK (prix &gt;= 0)
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS clients (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        nom TEXT NOT NULL,
+                        email TEXT NOT NULL UNIQUE
+                    )
+                    """
+                )
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Erreur d'initialisation SQLite : {exc}") from exc
+
+    def ajouter_produit(self, nom: str, prix: float) -&gt; Produit:
+        try:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "INSERT INTO produits (nom, prix) VALUES (?, ?)",
+                    (nom, prix),
+                )
+                return Produit(id=cur.lastrowid, nom=nom, prix=float(prix))
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Ajout produit impossible : {exc}") from exc
+
+    def lister_produits(self) -&gt; list[Produit]:
+        try:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT id, nom, prix FROM produits ORDER BY id").fetchall()
+                return [Produit(id=r["id"], nom=r["nom"], prix=r["prix"]) for r in rows]
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Lecture produits impossible : {exc}") from exc
+
+    def modifier_prix_produit(self, produit_id: int, nouveau_prix: float) -&gt; bool:
+        try:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "UPDATE produits SET prix = ? WHERE id = ?",
+                    (nouveau_prix, produit_id),
+                )
+                return cur.rowcount &gt; 0
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Modification prix impossible : {exc}") from exc
+
+    def ajouter_client(self, nom: str, email: str) -&gt; Client:
+        try:
+            with self._connect() as conn:
+                cur = conn.execute(
+                    "INSERT INTO clients (nom, email) VALUES (?, ?)",
+                    (nom, email),
+                )
+                return Client(id=cur.lastrowid, nom=nom, email=email)
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"Email déjà utilisé : {email}") from exc
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Ajout client impossible : {exc}") from exc
+
+    def lister_clients(self) -&gt; list[Client]:
+        try:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT id, nom, email FROM clients ORDER BY id").fetchall()
+                return [Client(id=r["id"], nom=r["nom"], email=r["email"]) for r in rows]
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Lecture clients impossible : {exc}") from exc
+
+    def rechercher_client_par_email(self, email: str) -&gt; Client | None:
+        try:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT id, nom, email FROM clients WHERE email = ?",
+                    (email,),
+                ).fetchone()
+                if row is None:
+                    return None
+                return Client(id=row["id"], nom=row["nom"], email=row["email"])
+        except sqlite3.Error as exc:
+            raise RuntimeError(f"Recherche client impossible : {exc}") from exc</pre>
+
+  <h2>Étape 3 — Connexion MySQL (mysql_dao.py)</h2>
+  <pre>from models import Client, Produit
+
+try:
+    import mysql.connector
+    from mysql.connector import Error as MySQLError
+except ImportError:
+    mysql = None
+    MySQLError = Exception
+
+
+class BoutiqueMySQLDAO:
+    def __init__(
+        self,
+        host: str = "localhost",
+        user: str = "root",
+        password: str = "",
+        database: str = "boutique",
+        port: int = 3306,
+    ):
+        if mysql is None:
+            raise RuntimeError("Installez 'mysql-connector-python' pour utiliser MySQL.")
+        self.config = {
+            "host": host,
+            "user": user,
+            "password": password,
+            "database": database,
+            "port": port,
+        }
+        self._init_db()
+
+    def _connect(self):
+        try:
+            return mysql.connector.connect(**self.config)
+        except MySQLError as exc:
+            raise RuntimeError(f"Connexion MySQL impossible : {exc}") from exc
+
+    def _init_db(self) -&gt; None:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS produits (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    nom VARCHAR(120) NOT NULL,
+                    prix DECIMAL(10, 2) NOT NULL CHECK (prix &gt;= 0)
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS clients (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    nom VARCHAR(120) NOT NULL,
+                    email VARCHAR(180) NOT NULL UNIQUE
+                )
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def ajouter_produit(self, nom: str, prix: float) -&gt; Produit:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("INSERT INTO produits (nom, prix) VALUES (%s, %s)", (nom, prix))
+            conn.commit()
+            return Produit(id=cur.lastrowid, nom=nom, prix=float(prix))
+        except MySQLError as exc:
+            conn.rollback()
+            raise RuntimeError(f"Ajout produit MySQL impossible : {exc}") from exc
+        finally:
+            conn.close()
+
+    def lister_produits(self) -&gt; list[Produit]:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id, nom, prix FROM produits ORDER BY id")
+            return [Produit(id=r[0], nom=r[1], prix=float(r[2])) for r in cur.fetchall()]
+        finally:
+            conn.close()
+
+    def modifier_prix_produit(self, produit_id: int, nouveau_prix: float) -&gt; bool:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("UPDATE produits SET prix = %s WHERE id = %s", (nouveau_prix, produit_id))
+            conn.commit()
+            return cur.rowcount &gt; 0
+        except MySQLError as exc:
+            conn.rollback()
+            raise RuntimeError(f"Modification prix MySQL impossible : {exc}") from exc
+        finally:
+            conn.close()
+
+    def ajouter_client(self, nom: str, email: str) -&gt; Client:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("INSERT INTO clients (nom, email) VALUES (%s, %s)", (nom, email))
+            conn.commit()
+            return Client(id=cur.lastrowid, nom=nom, email=email)
+        except MySQLError as exc:
+            conn.rollback()
+            if getattr(exc, "errno", None) == 1062:
+                raise ValueError(f"Email déjà utilisé : {email}") from exc
+            raise RuntimeError(f"Ajout client MySQL impossible : {exc}") from exc
+        finally:
+            conn.close()
+
+    def lister_clients(self) -&gt; list[Client]:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id, nom, email FROM clients ORDER BY id")
+            return [Client(id=r[0], nom=r[1], email=r[2]) for r in cur.fetchall()]
+        finally:
+            conn.close()
+
+    def rechercher_client_par_email(self, email: str) -&gt; Client | None:
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id, nom, email FROM clients WHERE email = %s", (email,))
+            row = cur.fetchone()
+            if row is None:
+                return None
+            return Client(id=row[0], nom=row[1], email=row[2])
+        finally:
+            conn.close()</pre>
+
+  <h2>Étape 4 — Menu CLI et tests (main.py)</h2>
+  <pre>import os
+from mysql_dao import BoutiqueMySQLDAO
+from sqlite_dao import BoutiqueSQLiteDAO
+
+
+def choisir_dao():
+    print("Choisir la base : [1] SQLite (boutique.db)  [2] MySQL (boutique)")
+    choix = input("&gt; ").strip()
+    if choix == "2":
+        return BoutiqueMySQLDAO(
+            host=os.getenv("MYSQL_HOST", "localhost"),
+            user=os.getenv("MYSQL_USER", "root"),
+            password=os.getenv("MYSQL_PASSWORD", ""),
+            database=os.getenv("MYSQL_DB", "boutique"),
+        )
+    return BoutiqueSQLiteDAO("boutique.db")
+
+
+def menu() -&gt; None:
+    try:
+        dao = choisir_dao()
+    except RuntimeError as exc:
+        print(f"Erreur de connexion : {exc}")
+        return
+
+    while True:
+        print("\n--- Menu Boutique ---")
+        print("1. Ajouter un produit")
+        print("2. Lister les produits")
+        print("3. Modifier le prix d'un produit")
+        print("4. Ajouter un client")
+        print("5. Lister les clients")
+        print("6. Rechercher un client par email")
+        print("0. Quitter")
+
+        choix = input("Choix : ").strip()
+        try:
+            if choix == "1":
+                nom = input("Nom produit : ").strip()
+                prix = float(input("Prix : ").strip())
+                p = dao.ajouter_produit(nom, prix)
+                print("Ajouté :", p)
+            elif choix == "2":
+                for p in dao.lister_produits():
+                    print(p)
+            elif choix == "3":
+                pid = int(input("ID produit : ").strip())
+                prix = float(input("Nouveau prix : ").strip())
+                ok = dao.modifier_prix_produit(pid, prix)
+                print("Mis à jour." if ok else "Produit introuvable.")
+            elif choix == "4":
+                nom = input("Nom client : ").strip()
+                email = input("Email : ").strip()
+                c = dao.ajouter_client(nom, email)
+                print("Ajouté :", c)
+            elif choix == "5":
+                for c in dao.lister_clients():
+                    print(c)
+            elif choix == "6":
+                email = input("Email à rechercher : ").strip()
+                c = dao.rechercher_client_par_email(email)
+                print(c if c else "Client introuvable.")
+            elif choix == "0":
+                break
+            else:
+                print("Option invalide.")
+        except (ValueError, RuntimeError) as exc:
+            print("Erreur :", exc)
+
+
+if __name__ == "__main__":
+    menu()</pre>
+
+  <h2>Critères d'évaluation couverts</h2>
+  <table class="crit-table">
+    <tr>
+      <th>Critère</th>
+      <th>Couverture</th>
+    </tr>
+    <tr>
+      <td>Bonne structuration du code</td>
+      <td>Séparation claire : <code>models.py</code>, <code>schema.sql</code>, <code>sqlite_dao.py</code>, <code>mysql_dao.py</code>, <code>main.py</code></td>
+    </tr>
+    <tr>
+      <td>Usage correct des classes</td>
+      <td>Dataclasses <code>Produit</code> et <code>Client</code> avec <code>__str__()</code></td>
+    </tr>
+    <tr>
+      <td>Maîtrise des requêtes SQL</td>
+      <td>Requêtes paramétrées (<code>?</code> / <code>%s</code>), contraintes <code>UNIQUE</code> et <code>CHECK</code></td>
+    </tr>
+    <tr>
+      <td>Adaptation à deux bases</td>
+      <td>Interface identique entre <code>BoutiqueSQLiteDAO</code> et <code>BoutiqueMySQLDAO</code></td>
+    </tr>
+    <tr>
+      <td>Gestion des erreurs</td>
+      <td>Exceptions explicites (<code>RuntimeError</code>, <code>ValueError</code>) et <code>rollback()</code></td>
+    </tr>
+  </table>
+</body>
+</html>""")
+
+html_content = "".join(parts)
+html_path = "TP9_Mini_Projet_Corrige.html"
+pdf_path = "TP9_Mini_Projet_Corrige.pdf"
+
+with open(html_path, "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+HTML(filename=html_path).write_pdf(pdf_path)
+print("Generated:", os.path.exists(pdf_path), os.path.getsize(pdf_path))
