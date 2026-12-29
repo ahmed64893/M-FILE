@@ -29,3 +29,19 @@ tp5-exceptions-python/
 ├── README.md
 ├── tp5_exercice1.py   # Exceptions métier & journalisation (référence conversation)
 ├── tp5_exercice2.py          # Système de réservation + file d'attente + logger
+
+import os
+
+readme_tp6 = """# TP 6 : Dataclasses en Python — MLIAEdu (Cours 11 / Lab 57)
+
+Ce dépôt contient les implémentations de référence pour le **TP 6 : Dataclasses** de la formation *Programmation orientée objet : Python* sur [MLIAEdu](https://mliaedu.toubkalit.com/student/courses/11/labs/57), structurées autour des deux fichiers demandés : `tp6_exercice1.py` et `tp6_exercice2.py`.
+
+## Structure du dépôt
+
+```text
+tp6-dataclasses-python/
+├── README.md
+├── tp6_exercice1.py        # Exercice 1 : dataclass Livre (immuable, slots, JSON, promo, tri)
+├── tp6_exercice2.py        # Exercice 2 : dataclass Film + FavorisFilms (validation, JSON, tri)
+└── tests/
+    └── test_tp6_film.py    # Tests unitaires optionnels pour Film (cas limites & JSON)
