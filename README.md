@@ -411,3 +411,284 @@ with open(html_path, "w", encoding="utf-8") as f:
 
 HTML(filename=html_path).write_pdf(pdf_path)
 print("Generated:", os.path.exists(pdf_path), os.path.getsize(pdf_path))
+
+import os
+from weasyprint import HTML
+
+parts = []
+parts.append("""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  @page {
+    size: A4;
+    margin: 15mm 12mm;
+    background-color: #f2f5f4;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #f2f5f4;
+    color: #1e293b;
+    font-family: "DejaVu Sans", Arial, sans-serif;
+    font-size: 9.8pt;
+    line-height: 1.5;
+  }
+  .header-banner {
+    background-color: #0f292e;
+    color: #ffffff;
+    padding: 22px 18px;
+    margin: -15mm -12mm 18px -12mm;
+    border-bottom: 4px solid #0d9488;
+  }
+  .header-banner h1 {
+    margin: 0 0 6px 0;
+    font-size: 18pt;
+  }
+  .header-banner p {
+    margin: 0;
+    font-size: 9.4pt;
+    color: #cbd5e1;
+  }
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+  .meta-table td {
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    font-size: 9.2pt;
+  }
+  .meta-label {
+    font-weight: bold;
+    background-color: #e2e8f0;
+    color: #0f172a;
+    width: 24%;
+  }
+  h2 {
+    color: #0f292e;
+    font-size: 13pt;
+    margin: 18px 0 8px 0;
+    border-left: 4px solid #0d9488;
+    padding-left: 8px;
+    page-break-after: avoid;
+  }
+  h3 {
+    color: #0f766e;
+    font-size: 10.4pt;
+    font-style: italic;
+    margin: 12px 0 4px 0;
+    page-break-after: avoid;
+  }
+  .callout {
+    background-color: #ccfbf1;
+    border: 1px solid #5eead4;
+    padding: 8px 11px;
+    border-radius: 4px;
+    margin: 6px 0 10px 0;
+    font-size: 9.2pt;
+    page-break-inside: avoid;
+  }
+  .note {
+    background-color: #fef3c7;
+    border: 1px solid #f59e0b;
+    padding: 8px 11px;
+    border-radius: 4px;
+    margin: 8px 0 14px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+  pre {
+    background-color: #0f172a;
+    color: #f8fafc;
+    padding: 10px 12px;
+    border-radius: 5px;
+    font-family: "DejaVu Sans Mono", monospace;
+    font-size: 8.1pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 6px 0 12px 0;
+    page-break-inside: avoid;
+  }
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 14px 0;
+    background-color: #ffffff;
+  }
+  .summary-table th, .summary-table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    font-size: 8.8pt;
+    text-align: left;
+  }
+  .summary-table th {
+    background-color: #0f292e;
+    color: #ffffff;
+  }
+</style>
+</head>
+<body>
+  <div class="header-banner">
+    <h1>TP 8 : Gestion de contexte avancée</h1>
+    <p>Programmation orientée objet : Python • MLIAEdu (Cours 11 / Lab 59) • Corrigé complet</p>
+  </div>
+
+  <table class="meta-table">
+    <tr>
+      <td class="meta-label">Plateforme</td>
+      <td>MLIAEdu — Cours 11 / Lab 59</td>
+      <td class="meta-label">Progression</td>
+      <td>1 / 3 étapes (33 % — Exercice 1 visible)</td>
+    </tr>
+    <tr>
+      <td class="meta-label">Thème</td>
+      <td colspan="3">Context managers (__enter__/__exit__), contextlib.contextmanager, ExitStack et extensions</td>
+    </tr>
+  </table>
+
+  <h2>Exercice 1 — Gestionnaire de fichiers temporaires</h2>
+  <div class="callout">
+    <strong>Objectif :</strong> Implémenter et comparer trois approches de gestion de contexte en Python : protocole manuel, générateur décoré et pile de ressources multiples.
+  </div>
+
+  <h3>Partie 1 — Gestion manuelle avec __enter__ et __exit__</h3>
+  <pre>from pathlib import Path
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
+
+class TempFileWriter:
+    def __init__(self, filename: str = "temp.txt"):
+        self.filepath = Path(filename)
+        self.f = None
+
+    def __enter__(self):
+        logging.info("Ouverture du fichier temporaire %s", self.filepath)
+        self.f = self.filepath.open("w", encoding="utf-8")
+        return self.f
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if self.f is not None and not self.f.closed:
+                self.f.close()
+        finally:
+            if self.filepath.exists():
+                self.filepath.unlink()
+                logging.info("Suppression du fichier temporaire %s", self.filepath)
+        # Retourne False pour ne pas masquer une exception éventuelle
+        return False
+
+
+if __name__ == "__main__":
+    with TempFileWriter() as f:
+        f.write("Contenu temporaire\n")</pre>
+
+  <h3>Partie 2 — Utilisation de contextlib.contextmanager</h3>
+  <pre>from contextlib import contextmanager
+from pathlib import Path
+import logging
+
+
+@contextmanager
+def temp_file(filename: str = "temp.txt"):
+    path = Path(filename)
+    logging.info("Création du contexte pour %s", path)
+    f = path.open("w", encoding="utf-8")
+    try:
+        yield f
+    finally:
+        if not f.closed:
+            f.close()
+        if path.exists():
+            path.unlink()
+            logging.info("Nettoyage de %s", path)
+
+
+if __name__ == "__main__":
+    with temp_file() as f:
+        f.write("Autre test\n")</pre>
+
+  <h3>Partie 3 — Multiples ressources avec ExitStack</h3>
+  <pre>from contextlib import ExitStack
+import logging
+
+
+def ecrire_fichiers_multiples(paths: list[str], contenu: str = "test\n") -> None:
+    with ExitStack() as stack:
+        files = [
+            stack.enter_context(open(p, "w", encoding="utf-8"))
+            for p in paths
+        ]
+        for f in files:
+            f.write(contenu)
+        logging.info("Écriture terminée sur %d fichiers", len(files))
+
+
+if __name__ == "__main__":
+    paths = ["a.txt", "b.txt", "c.txt"]
+    ecrire_fichiers_multiples(paths)</pre>
+
+  <h2>Extensions recommandées (logs, connexions, reprise d'erreur)</h2>
+  <pre>from contextlib import contextmanager
+
+
+@contextmanager
+def session_avec_reprise(nom_ressource: str, supprimer_exceptions: tuple = ()):
+    print(f"[CONNEXION] Ouverture de {nom_ressource}")
+    try:
+        yield nom_ressource
+    except supprimer_exceptions as exc:
+        print(f"[REPRISE] Exception absorbée sur {nom_ressource} : {exc}")
+    except Exception as exc:
+        print(f"[ERREUR] Échec sur {nom_ressource} : {exc}")
+        raise
+    finally:
+        print(f"[FERMETURE] Libération de {nom_ressource}")</pre>
+
+  <h2>Synthèse pédagogique</h2>
+  <table class="summary-table">
+    <tr>
+      <th>Approche</th>
+      <th>Cas d'usage idéal</th>
+      <th>Point de vigilance</th>
+    </tr>
+    <tr>
+      <td>__enter__ / __exit__</td>
+      <td>Objets réutilisables avec état interne</td>
+      <td>Toujours fermer et nettoyer dans finally</td>
+    </tr>
+    <tr>
+      <td>@contextmanager</td>
+      <td>Contextes courts et lisibles basés sur yield</td>
+      <td>Propager l'exception si non gérée</td>
+    </tr>
+    <tr>
+      <td>ExitStack</td>
+      <td>Nombre dynamique ou multiple de ressources</td>
+      <td>Ordre LIFO de fermeture automatique</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <strong>Note sur les étapes 2 et 3 :</strong> Les énoncés des onglets <strong>2 Exercice 2</strong> et <strong>3 Exercice 3</strong> ne sont pas encore ouverts dans la vue active. Ouvrez-les sur MLIAEdu si vous souhaitez une mise à jour du PDF incluant leurs corrigés.
+  </div>
+</body>
+</html>""")
+
+html_content = "".join(parts)
+html_path = "TP8_Gestion_Contexte_Corrige.html"
+pdf_path = "TP8_Gestion_Contexte_Corrige.pdf"
+
+with open(html_path, "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+HTML(filename=html_path).write_pdf(pdf_path)
+print("Generated:", os.path.exists(pdf_path), os.path.getsize(pdf_path))
